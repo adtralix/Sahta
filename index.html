@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Шахта</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #1b1d23);
+    --bg2: var(--tg-theme-secondary-bg-color, #23262e);
+    --text: var(--tg-theme-text-color, #f2f2f2);
+    --hint: var(--tg-theme-hint-color, #8b8f99);
+    --btn: var(--tg-theme-button-color, #3d9bff);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; user-select: none; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .coins { font-size: 28px; font-weight: 800; }
+  .rate { color: var(--hint); font-size: 13px; }
+  .depth { background: var(--bg2); padding: 6px 10px; border-radius: 10px; font-size: 13px; }
+
+  .stage { position: relative; height: 260px; display: flex; align-items: center; justify-content: center; margin: 12px 0; }
+  .block { width: 170px; height: 170px; border-radius: 8px; cursor: pointer; position: relative;
+    image-rendering: pixelated; box-shadow: inset -10px -10px 0 rgba(0,0,0,.25), inset 10px 10px 0 rgba(255,255,255,.12);
+    transition: transform .06s; }
+  .block:active { transform: scale(.94); }
+  .crack { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background:
+      linear-gradient(35deg, transparent 48%, rgba(0,0,0,.55) 49%, rgba(0,0,0,.55) 51%, transparent 52%),
+      linear-gradient(-50deg, transparent 47%, rgba(0,0,0,.5) 48%, rgba(0,0,0,.5) 50%, transparent 51%),
+      linear-gradient(80deg, transparent 60%, rgba(0,0,0,.45) 61%, rgba(0,0,0,.45) 62%, transparent 63%); }
+  .hpbar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 170px; height: 8px;
+    background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .hpbar i { display: block; height: 100%; background: #4ade80; transition: width .1s; }
+  .name { text-align: center; color: var(--hint); font-size: 14px; margin-top: -4px; }
+  .pop { position: absolute; font-weight: 800; pointer-events: none; animation: up .8s ease-out forwards; font-size: 20px; }
+  @keyframes up { to { transform: translateY(-70px); opacity: 0; } }
+
+  h3 { margin: 18px 0 8px; font-size: 15px; color: var(--hint); font-weight: 600; }
+  .item { display: flex; align-items: center; gap: 12px; background: var(--bg2); padding: 12px; border-radius: 14px; margin-bottom: 8px; }
+  .icon { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+  .info { flex: 1; min-width: 0; }
+  .info b { display: block; font-size: 15px; }
+  .info span { font-size: 12px; color: var(--hint); }
+  button.buy { background: var(--btn); color: var(--btn-text); border: 0; border-radius: 10px; padding: 9px 12px;
+    font-weight: 700; font-size: 14px; min-width: 84px; }
+  button.buy:disabled { opacity: .35; }
+  .bag { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ore { background: var(--bg2); border-radius: 10px; padding: 6px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; }
+  .daily { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px; border-radius: 14px;
+    background: linear-gradient(135deg, #f5a623, #e5394a); color: #fff; }
+  .daily .info span { color: rgba(255,255,255,.85); }
+  .daily button.buy { background: #fff; color: #e5394a; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: var(--bg2); border-radius: 12px; padding: 10px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--hint); }
+  .ach { display: flex; align-items: center; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 10px; margin-bottom: 6px; opacity: .45; }
+  .ach.done { opacity: 1; }
+  .ach .e { font-size: 22px; }
+  .ach b { display: block; font-size: 14px; }
+  .ach span { font-size: 12px; color: var(--hint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="coins" id="coins">0 🪙</div>
+      <div class="rate" id="rate">0 / сек</div>
+    </div>
+    <div class="depth" id="depth">Глубина 1</div>
+  </div>
+
+  <div class="daily" id="daily">
+    <div style="font-size:30px">🎁</div>
+    <div class="info"><b id="dTitle">Ежедневная награда</b><span id="dDesc"></span></div>
+    <button class="buy" id="dBtn">Забрать</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="block" id="block"><div class="crack" id="crack"></div></div>
+    <div class="hpbar"><i id="hp"></i></div>
+  </div>
+  <div class="name" id="bname">Камень</div>
+
+  <h3>Добыто</h3>
+  <div class="bag" id="bag"></div>
+
+  <h3>Магазин</h3>
+  <div id="shop"></div>
+
+  <h3>Рекорды</h3>
+  <div class="stats" id="stats"></div>
+
+  <h3>Достижения</h3>
+  <div id="achs"></div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+// Блоки: чем глубже, тем больше шанс редкой руды
+const ORES = [
+  { id: 'stone',   name: 'Камень', color: '#8a8a8a', spot: null,      hp: 5,   value: 1,   weight: d => 60 },
+  { id: 'coal',    name: 'Уголь',  color: '#8a8a8a', spot: '#1f1f1f', hp: 8,   value: 4,   weight: d => 25 },
+  { id: 'iron',    name: 'Железо', color: '#8a8a8a', spot: '#d8a77f', hp: 14,  value: 12,  weight: d => d >= 2 ? 14 : 0 },
+  { id: 'gold',    name: 'Золото', color: '#8a8a8a', spot: '#f5d142', hp: 25,  value: 40,  weight: d => d >= 4 ? 8 : 0 },
+  { id: 'ruby',    name: 'Рубин',  color: '#6b6b6b', spot: '#e5394a', hp: 45,  value: 120, weight: d => d >= 6 ? 5 : 0 },
+  { id: 'diamond', name: 'Алмаз',  color: '#5a5a5a', spot: '#4fe3e0', hp: 80,  value: 400, weight: d => d >= 9 ? 3 : 0 },
+  { id: 'amethyst',name: 'Аметист',color: '#4a3f5c', spot: '#b57bff', hp: 140, value: 1200, weight: d => d >= 12 ? 3 : 0 },
+  { id: 'emerald', name: 'Изумруд',color: '#3f4a42', spot: '#2ee87a', hp: 240, value: 3500, weight: d => d >= 15 ? 2 : 0 },
+  { id: 'star',    name: 'Звёздная руда', color: '#1c1a33', spot: '#fff27a', hp: 420, value: 12000, weight: d => d >= 20 ? 1 : 0 },
+];
+
+const SHOP = [
+  { id: 'pick',  name: 'Кирка',        desc: n => `Сила удара: ${1 + n * 1}`,     base: 15,  mult: 1.6, color: '#c58b52' },
+  { id: 'miner', name: 'Шахтёр',       desc: n => `${n} удар/сек на блок`,         base: 50,  mult: 1.7, color: '#5b8def' },
+  { id: 'drill', name: 'Бур',          desc: n => `${n * 5} ударов/сек`,           base: 400, mult: 1.9, color: '#a06bd6' },
+  { id: 'lamp',  name: 'Фонарь',       desc: n => `Руда дороже на ${n * 20}%`,     base: 120, mult: 2.2, color: '#f5d142' },
+  { id: 'lift',  name: 'Спуск глубже', desc: n => `Сейчас глубина ${n + 1}`,       base: 80,  mult: 2.5, color: '#4ade80' },
+];
+
+let S = { coins: 0, lvl: { pick: 0, miner: 0, drill: 0, lamp: 0, lift: 0 }, bag: {},
+  stats: { taps: 0, blocks: 0, earned: 0, best: 0 },
+  daily: { last: '', streak: 0 }, achs: {} };
+
+// Достижения
+const ACHS = [
+  { id: 'first',  e: '⛏️', name: 'Первый блок',     desc: 'Сломай 1 блок',          ok: () => S.stats.blocks >= 1 },
+  { id: 'tap1k',  e: '👆', name: 'Тапер',            desc: '1 000 тапов',            ok: () => S.stats.taps >= 1000 },
+  { id: 'b500',   e: '🧱', name: 'Бригадир',         desc: 'Сломай 500 блоков',      ok: () => S.stats.blocks >= 500 },
+  { id: 'gold',   e: '🥇', name: 'Золотая лихорадка',desc: 'Добудь золото',          ok: () => S.bag.gold },
+  { id: 'dia',    e: '💎', name: 'Алмазы!',          desc: 'Добудь алмаз',           ok: () => S.bag.diamond },
+  { id: 'd10',    e: '🕳️', name: 'Глубоко',          desc: 'Глубина 10',             ok: () => depth() >= 10 },
+  { id: 'rich',   e: '💰', name: 'Миллионер',        desc: 'Заработай 1M монет',     ok: () => S.stats.earned >= 1e6 },
+  { id: 'star',   e: '🌟', name: 'Звездочёт',        desc: 'Добудь звёздную руду',   ok: () => S.bag.star },
+  { id: 'week',   e: '📅', name: 'Неделя в шахте',   desc: '7 дней подряд',          ok: () => S.daily.streak >= 7 },
+];
+const ACH_BONUS = 500;
+let cur, curHp;
+
+const $ = id => document.getElementById(id);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : Math.floor(n);
+const cost = it => Math.floor(it.base * Math.pow(it.mult, S.lvl[it.id]));
+const depth = () => S.lvl.lift + 1;
+const power = () => 1 + S.lvl.pick;
+const autoHits = () => S.lvl.miner + S.lvl.drill * 5;
+
+function haptic(type) {
+  try { tg && tg.HapticFeedback && (type === 'impact' ? tg.HapticFeedback.impactOccurred('light') : tg.HapticFeedback.notificationOccurred(type)); } catch (e) {}
+}
+
+function texture(o) {
+  // пиксельная текстура: фон + пятна руды
+  let g = `background-color:${o.color};background-image:` +
+    'radial-gradient(rgba(0,0,0,.12) 20%, transparent 21%),' +
+    'radial-gradient(rgba(255,255,255,.08) 20%, transparent 21%)';
+  let size = 'background-size:34px 34px,34px 34px;background-position:0 0,17px 17px';
+  if (o.spot) {
+    g += `,radial-gradient(${o.spot} 30%, transparent 31%),radial-gradient(${o.spot} 25%, transparent 26%)`;
+    size = 'background-size:34px 34px,34px 34px,57px 57px,43px 43px;background-position:0 0,17px 17px,10px 20px,30px 5px';
+  }
+  return g + ';' + size;
+}
+
+function newBlock() {
+  const d = depth();
+  const pool = ORES.map(o => ({ o, w: o.weight(d) })).filter(x => x.w > 0);
+  let r = Math.random() * pool.reduce((s, x) => s + x.w, 0);
+  cur = pool.find(x => (r -= x.w) < 0).o;
+  curHp = Math.ceil(cur.hp * (1 + (d - 1) * 0.15));
+  $('block').style.cssText = texture(cur);
+  $('block').dataset.max = curHp;
+  $('bname').textContent = cur.name;
+  drawHp();
+}
+
+function drawHp() {
+  const max = +$('block').dataset.max;
+  $('hp').style.width = (curHp / max * 100) + '%';
+  $('crack').style.opacity = 1 - curHp / max;
+}
+
+function hit(dmg, fromTap, x, y) {
+  curHp -= dmg;
+  if (curHp <= 0) {
+    const gain = Math.ceil(cur.value * (1 + S.lvl.lamp * 0.2) * (1 + (depth() - 1) * 0.1));
+    S.coins += gain;
+    S.stats.blocks++; S.stats.earned += gain;
+    if (gain > S.stats.best) S.stats.best = gain;
+    S.bag[cur.id] = (S.bag[cur.id] || 0) + 1;
+    checkAchs();
+    popup('+' + fmt(gain) + ' 🪙', x, y, cur.spot || '#fff');
+    if (cur.value >= 40) haptic('success');
+    newBlock();
+    render();
+  } else {
+    drawHp();
+    if (fromTap) popup('-' + dmg, x, y, 'var(--hint)');
+  }
+}
+
+function popup(text, x, y, color) {
+  const st = $('stage'), r = st.getBoundingClientRect();
+  const p = document.createElement('div');
+  p.className = 'pop'; p.textContent = text; p.style.color = color;
+  p.style.left = ((x ?? r.left + r.width / 2) - r.left - 20 + (Math.random() * 30 - 15)) + 'px';
+  p.style.top = ((y ?? r.top + r.height / 2) - r.top - 20) + 'px';
+  st.appendChild(p);
+  setTimeout(() => p.remove(), 800);
+}
+
+$('block').addEventListener('pointerdown', e => { haptic('impact'); S.stats.taps++; hit(power(), true, e.clientX, e.clientY); });
+
+function checkAchs() {
+  let changed = false;
+  ACHS.forEach(a => {
+    if (!S.achs[a.id] && a.ok()) {
+      S.achs[a.id] = 1; S.coins += ACH_BONUS * depth(); changed = true;
+      popup(a.e + ' ' + a.name, null, null, '#f5d142');
+      haptic('success');
+    }
+  });
+  if (changed) { render(); save(); }
+}
+
+// Ежедневная награда: растёт за дни подряд (до 7-го дня)
+const today = () => new Date().toISOString().slice(0, 10);
+const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+const dailyReward = streak => Math.floor((100 + 50 * Math.min(streak, 7) * Math.min(streak, 7)) * depth());
+
+function renderDaily() {
+  const got = S.daily.last === today();
+  const next = S.daily.last === yesterday() ? S.daily.streak + 1 : (got ? S.daily.streak : 1);
+  $('dTitle').textContent = got ? `Серия: ${S.daily.streak} дн. 🔥` : 'Ежедневная награда';
+  $('dDesc').textContent = got ? 'Возвращайся завтра за следующей' : `День ${next}: +${fmt(dailyReward(next))} 🪙`;
+  $('dBtn').disabled = got;
+  $('dBtn').textContent = got ? '✓' : 'Забрать';
+}
+
+$('dBtn').addEventListener('click', () => {
+  if (S.daily.last === today()) return;
+  S.daily.streak = S.daily.last === yesterday() ? S.daily.streak + 1 : 1;
+  S.daily.last = today();
+  const r = dailyReward(S.daily.streak);
+  S.coins += r; S.stats.earned += r;
+  popup('🎁 +' + fmt(r), null, null, '#f5a623');
+  haptic('success');
+  checkAchs(); render(); save();
+});
+
+function render() {
+  $('coins').textContent = fmt(S.coins) + ' 🪙';
+  $('rate').textContent = `${autoHits()} ударов/сек · удар ${power()}`;
+  $('depth').textContent = 'Глубина ' + depth();
+  $('bag').innerHTML = ORES.filter(o => S.bag[o.id]).map(o =>
+    `<div class="ore"><span class="dot" style="background:${o.spot || o.color}"></span>${o.name} ×${fmt(S.bag[o.id])}</div>`
+  ).join('') || '<span class="rate">Пока пусто — тапни по блоку</span>';
+  $('shop').innerHTML = SHOP.map(it => `
+    <div class="item">
+      <div class="icon" style="background:${it.color}"></div>
+      <div class="info"><b>${it.name} · ур. ${S.lvl[it.id]}</b><span>${it.desc(S.lvl[it.id])}</span></div>
+      <button class="buy" data-id="${it.id}" ${S.coins < cost(it) ? 'disabled' : ''}>${fmt(cost(it))} 🪙</button>
+    </div>`).join('');
+  $('stats').innerHTML = [
+    [fmt(S.stats.taps), 'тапов'], [fmt(S.stats.blocks), 'блоков сломано'],
+    [fmt(S.stats.earned), 'монет заработано'], [fmt(S.stats.best), 'лучший блок'],
+  ].map(([v, t]) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('');
+  const done = ACHS.filter(a => S.achs[a.id]).length;
+  $('achs').innerHTML = `<div class="rate" style="margin-bottom:6px">${done} из ${ACHS.length} · награда ${fmt(ACH_BONUS * depth())} 🪙 за каждое</div>` +
+    ACHS.map(a => `<div class="ach ${S.achs[a.id] ? 'done' : ''}"><div class="e">${a.e}</div>
+      <div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('');
+  renderDaily();
+}
+
+$('shop').addEventListener('click', e => {
+  const b = e.target.closest('button.buy'); if (!b) return;
+  const it = SHOP.find(x => x.id === b.dataset.id);
+  if (S.coins < cost(it)) return;
+  S.coins -= cost(it); S.lvl[it.id]++;
+  haptic('success');
+  if (it.id === 'lift') newBlock();
+  checkAchs(); render(); save();
+});
+
+// Автодобыча
+setInterval(() => { const h = autoHits(); if (h) { hit(h, false); } }, 1000);
+setInterval(() => { document.querySelectorAll('#shop button.buy').forEach(b => {
+  const it = SHOP.find(x => x.id === b.dataset.id); b.disabled = S.coins < cost(it); });
+  $('coins').textContent = fmt(S.coins) + ' 🪙'; }, 300);
+
+// Сохранение: облако Telegram, иначе localStorage
+function save() {
+  const data = JSON.stringify(S);
+  try { if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.setItem('mine', data); } catch (e) {}
+  try { localStorage.setItem('mine', data); } catch (e) {}
+}
+function apply(raw) {
+  try { const d = JSON.parse(raw); if (d && d.lvl) S = { ...S, ...d, lvl: { ...S.lvl, ...d.lvl },
+    stats: { ...S.stats, ...(d.stats || {}) }, daily: { ...S.daily, ...(d.daily || {}) }, achs: { ...(d.achs || {}) } }; } catch (e) {}
+}
+function load(done) {
+  try { apply(localStorage.getItem('mine')); } catch (e) {}
+  if (tg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) {
+    tg.CloudStorage.getItem('mine', (err, v) => { if (!err && v) apply(v); done(); });
+  } else done();
+}
+setInterval(save, 5000);
+window.addEventListener('pagehide', save);
+
+load(() => { newBlock(); render(); });
+</script>
+</body>
+</html>
